@@ -26,6 +26,22 @@ export const DURATION_SUGGESTIONS = [
   "6 Months",
 ];
 
+export const COMPLAINT_CATEGORIES = [
+  "Academics",
+  "Examination",
+  "Attendance",
+  "Infrastructure",
+  "Other",
+];
+
+export const COMPLAINT_STATUSES = ["Pending", "On Hold", "Resolved"];
+
+export const DEFAULT_PASSWORDS = {
+  admin: "Admin@123",
+  faculty: "Faculty@123",
+  student: "Student@123",
+};
+
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const TEN_DIGIT_REGEX = /^\d{10}$/;
 

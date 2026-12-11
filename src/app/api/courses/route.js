@@ -6,9 +6,17 @@ import {
   generateNextId,
   handleApiError,
 } from "@/lib/apiHelpers";
+import { requireAuth } from "@/lib/auth";
 
 export async function GET(request) {
   try {
+    const { errorResponse } = await requireAuth(request, [
+      "admin",
+      "faculty",
+      "student",
+    ]);
+    if (errorResponse) return errorResponse;
+
     await connectDB();
 
     const { searchParams } = new URL(request.url);
@@ -41,6 +49,9 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    const { errorResponse } = await requireAuth(request, ["admin"]);
+    if (errorResponse) return errorResponse;
+
     await connectDB();
 
     const body = await request.json();

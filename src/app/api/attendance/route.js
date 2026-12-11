@@ -1,10 +1,17 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import { Attendance, Student } from "@/lib/models";
+import { Attendance, Faculty, Student } from "@/lib/models";
 import { handleApiError, isValidObjectId } from "@/lib/apiHelpers";
+import { requireAuth } from "@/lib/auth";
 
 export async function GET(request) {
   try {
+    const { user, errorResponse } = await requireAuth(request, [
+      "admin",
+      "faculty",
+    ]);
+    if (errorResponse) return errorResponse;
+
     await connectDB();
 
     const { searchParams } = new URL(request.url);
@@ -24,6 +31,18 @@ export async function GET(request) {
         { error: "Date must be in YYYY-MM-DD format." },
         { status: 400 }
       );
+    }
+
+    if (user.role === "faculty" && user.profileId) {
+      const facultyDoc = await Faculty.findById(user.profileId)
+        .select("department")
+        .lean();
+      if (facultyDoc && facultyDoc.department !== department) {
+        return NextResponse.json(
+          { error: "Forbidden. You can only manage attendance for your department." },
+          { status: 403 }
+        );
+      }
     }
 
     const [activeStudents, existingAttendance] = await Promise.all([
@@ -68,6 +87,12 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    const { user, errorResponse } = await requireAuth(request, [
+      "admin",
+      "faculty",
+    ]);
+    if (errorResponse) return errorResponse;
+
     await connectDB();
 
     const body = await request.json();
@@ -88,6 +113,18 @@ export async function POST(request) {
         { error: "Date must be in YYYY-MM-DD format." },
         { status: 400 }
       );
+    }
+
+    if (user.role === "faculty" && user.profileId) {
+      const facultyDoc = await Faculty.findById(user.profileId)
+        .select("department")
+        .lean();
+      if (facultyDoc && facultyDoc.department !== department) {
+        return NextResponse.json(
+          { error: "Forbidden. You can only mark attendance for your department." },
+          { status: 403 }
+        );
+      }
     }
 
     if (!Array.isArray(records) || records.length === 0) {

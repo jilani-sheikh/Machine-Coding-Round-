@@ -2,9 +2,13 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
 import { Course } from "@/lib/models";
 import { handleApiError, isValidObjectId } from "@/lib/apiHelpers";
+import { requireAuth } from "@/lib/auth";
 
 export async function GET(request, { params }) {
   try {
+    const { errorResponse } = await requireAuth(request, ["admin"]);
+    if (errorResponse) return errorResponse;
+
     await connectDB();
     const { id } = await params;
 
@@ -25,6 +29,9 @@ export async function GET(request, { params }) {
 
 export async function PUT(request, { params }) {
   try {
+    const { errorResponse } = await requireAuth(request, ["admin"]);
+    if (errorResponse) return errorResponse;
+
     await connectDB();
     const { id } = await params;
 
@@ -103,6 +110,9 @@ export async function PUT(request, { params }) {
 
 export async function DELETE(request, { params }) {
   try {
+    const { errorResponse } = await requireAuth(request, ["admin"]);
+    if (errorResponse) return errorResponse;
+
     await connectDB();
     const { id } = await params;
 

@@ -55,6 +55,7 @@ export default function FacultyPage() {
   // Delete Confirmation
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [provisionedCreds, setProvisionedCreds] = useState(null);
 
   const fetchFaculty = useCallback(async () => {
     try {
@@ -182,11 +183,19 @@ export default function FacultyPage() {
         return;
       }
 
-      toast.success(
-        isEdit
-          ? "Faculty member updated successfully."
-          : "Faculty member added successfully."
-      );
+      if (!isEdit && json.provisionedCredentials) {
+        setProvisionedCreds(json.provisionedCredentials);
+        toast.success(
+          `Faculty added! Login: ${json.provisionedCredentials.email} / ${json.provisionedCredentials.defaultPassword}`,
+          7000
+        );
+      } else {
+        toast.success(
+          isEdit
+            ? "Faculty member updated successfully."
+            : "Faculty member added successfully."
+        );
+      }
       setModalOpen(false);
       await fetchFaculty();
     } catch (err) {
@@ -246,6 +255,29 @@ export default function FacultyPage() {
           Add Faculty
         </button>
       </div>
+
+      {/* Provisioned Login Banner */}
+      {provisionedCreds ? (
+        <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-5 py-3.5 sm:flex-row sm:items-center">
+          <div className="text-sm text-emerald-900">
+            <span className="font-semibold">Faculty Portal Account Provisioned:</span>{" "}
+            <span className="font-mono-id rounded bg-white px-2 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
+              {provisionedCreds.email}
+            </span>{" "}
+            / Default Password:{" "}
+            <span className="font-mono-id rounded bg-white px-2 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
+              {provisionedCreds.defaultPassword}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setProvisionedCreds(null)}
+            className="text-xs font-semibold text-emerald-700 hover:text-emerald-900"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
 
       {/* Search & Filter */}
       <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">

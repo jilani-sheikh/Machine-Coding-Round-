@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import { Student, Faculty, Course } from "@/lib/models";
+import { Student, Faculty, Course, Complaint } from "@/lib/models";
 import { handleApiError } from "@/lib/apiHelpers";
+import { requireAuth } from "@/lib/auth";
 
-export async function GET() {
+export async function GET(request) {
   try {
+    const { errorResponse } = await requireAuth(request, ["admin"]);
+    if (errorResponse) return errorResponse;
+
     await connectDB();
 
     const [
@@ -13,6 +17,7 @@ export async function GET() {
       inactiveStudents,
       totalFaculty,
       totalCourses,
+      openComplaintsCount,
       studentDepts,
       facultyDepts,
       courseDepts,
@@ -24,6 +29,7 @@ export async function GET() {
       Student.countDocuments({ status: "Inactive" }),
       Faculty.countDocuments(),
       Course.countDocuments(),
+      Complaint.countDocuments({ status: { $in: ["Pending", "On Hold"] } }),
       Student.distinct("department"),
       Faculty.distinct("department"),
       Course.distinct("department"),
@@ -83,6 +89,7 @@ export async function GET() {
         totalFaculty,
         totalCourses,
         totalDepartments: departmentSet.size,
+        openComplaintsCount,
       },
       studentStats: {
         total: totalStudents,

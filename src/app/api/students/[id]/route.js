@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import { Student, Attendance } from "@/lib/models";
+import { Student, Attendance, PaperEvaluation, User } from "@/lib/models";
 import { EMAIL_REGEX, TEN_DIGIT_REGEX } from "@/lib/constants";
 import { handleApiError, isValidObjectId } from "@/lib/apiHelpers";
+import { requireAuth } from "@/lib/auth";
 
 export async function GET(request, { params }) {
   try {
+    const { errorResponse } = await requireAuth(request, ["admin", "faculty"]);
+    if (errorResponse) return errorResponse;
+
     await connectDB();
     const { id } = await params;
 
@@ -26,6 +30,9 @@ export async function GET(request, { params }) {
 
 export async function PUT(request, { params }) {
   try {
+    const { errorResponse } = await requireAuth(request, ["admin"]);
+    if (errorResponse) return errorResponse;
+
     await connectDB();
     const { id } = await params;
 
@@ -72,13 +79,14 @@ export async function PUT(request, { params }) {
       );
     }
 
-    const duplicateEmail = await Student.exists({
-      email,
-      _id: { $ne: id },
-    });
-    if (duplicateEmail) {
+    const [duplicateEmail, duplicateUserEmail] = await Promise.all([
+      Student.exists({ email, _id: { $ne: id } }),
+      User.exists({ email, profileId: { $ne: id } }),
+    ]);
+
+    if (duplicateEmail || duplicateUserEmail) {
       return NextResponse.json(
-        { error: "A student with this email address already exists." },
+        { error: "A student or user account with this email address already exists." },
         { status: 400 }
       );
     }
@@ -104,6 +112,11 @@ export async function PUT(request, { params }) {
       return NextResponse.json({ error: "Student not found." }, { status: 404 });
     }
 
+    await User.findOneAndUpdate(
+      { profileId: updatedStudent._id, role: "student" },
+      { $set: { name: updatedStudent.fullName, email: updatedStudent.email } }
+    );
+
     return NextResponse.json({
       student: updatedStudent,
       message: "Student updated successfully.",
@@ -117,6 +130,9 @@ export async function PUT(request, { params }) {
 
 export async function DELETE(request, { params }) {
   try {
+    const { errorResponse } = await requireAuth(request, ["admin"]);
+    if (errorResponse) return errorResponse;
+
     await connectDB();
     const { id } = await params;
 
@@ -129,11 +145,14 @@ export async function DELETE(request, { params }) {
       return NextResponse.json({ error: "Student not found." }, { status: 404 });
     }
 
-    // Clean up attendance references to deleted student
-    await Attendance.updateMany(
-      {},
-      { $pull: { records: { studentId: deletedStudent._id } } }
-    );
+    await Promise.all([
+      Attendance.updateMany(
+        {},
+        { $pull: { records: { studentId: deletedStudent._id } } }
+      ),
+      PaperEvaluation.deleteMany({ studentId: deletedStudent._id }),
+      User.deleteMany({ profileId: deletedStudent._id, role: "student" }),
+    ]);
 
     return NextResponse.json({
       message: "Student deleted successfully.",

@@ -190,6 +190,215 @@ const AttendanceSchema = new mongoose.Schema(
 
 AttendanceSchema.index({ department: 1, course: 1, date: 1 }, { unique: true });
 
+const UserSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: [true, "Name is required"],
+      trim: true,
+    },
+    email: {
+      type: String,
+      required: [true, "Email is required"],
+      unique: true,
+      lowercase: true,
+      trim: true,
+      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Please enter a valid email address"],
+    },
+    passwordHash: {
+      type: String,
+      required: [true, "Password hash is required"],
+    },
+    role: {
+      type: String,
+      required: [true, "Role is required"],
+      enum: {
+        values: ["admin", "faculty", "student"],
+        message: "Role must be admin, faculty, or student",
+      },
+    },
+    profileId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+  },
+  { timestamps: true }
+);
+
+const ComplaintSchema = new mongoose.Schema(
+  {
+    complaintId: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+    },
+    raisedByUserId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    raisedByRole: {
+      type: String,
+      required: true,
+      enum: ["student", "faculty"],
+    },
+    raisedByName: {
+      type: String,
+      required: [true, "Raiser name is required"],
+      trim: true,
+    },
+    department: {
+      type: String,
+      required: [true, "Department is required"],
+      trim: true,
+    },
+    category: {
+      type: String,
+      required: [true, "Category is required"],
+      enum: {
+        values: [
+          "Academics",
+          "Examination",
+          "Attendance",
+          "Infrastructure",
+          "Other",
+        ],
+        message: "Invalid complaint category",
+      },
+    },
+    subject: {
+      type: String,
+      required: [true, "Subject is required"],
+      trim: true,
+    },
+    description: {
+      type: String,
+      required: [true, "Description is required"],
+      trim: true,
+    },
+    status: {
+      type: String,
+      enum: {
+        values: ["Pending", "On Hold", "Resolved"],
+        message: "Status must be Pending, On Hold, or Resolved",
+      },
+      default: "Pending",
+    },
+    resolutionRemark: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+  },
+  { timestamps: true }
+);
+
+const EvaluationQuestionSchema = new mongoose.Schema(
+  {
+    questionNumber: {
+      type: Number,
+      required: true,
+      min: [1, "Question number must be at least 1"],
+    },
+    questionText: {
+      type: String,
+      required: [true, "Question text is required"],
+      trim: true,
+    },
+    studentAnswer: {
+      type: String,
+      required: [true, "Student answer is required"],
+      trim: true,
+    },
+    maxMarks: {
+      type: Number,
+      required: [true, "Max marks are required"],
+      min: [1, "Max marks must be at least 1"],
+    },
+    marksObtained: {
+      type: Number,
+      required: [true, "Marks obtained are required"],
+      min: [0, "Marks obtained cannot be negative"],
+    },
+    remarks: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+  },
+  { _id: false }
+);
+
+const PaperEvaluationSchema = new mongoose.Schema(
+  {
+    evaluationId: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+    },
+    studentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Student",
+      required: true,
+    },
+    facultyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Faculty",
+      required: true,
+    },
+    department: {
+      type: String,
+      required: [true, "Department is required"],
+      trim: true,
+    },
+    course: {
+      type: String,
+      required: [true, "Course is required"],
+      trim: true,
+    },
+    examTitle: {
+      type: String,
+      required: [true, "Exam title is required"],
+      trim: true,
+    },
+    examDate: {
+      type: String,
+      required: [true, "Exam date is required"],
+      match: [/^\d{4}-\d{2}-\d{2}$/, "Exam date must be YYYY-MM-DD"],
+    },
+    questions: {
+      type: [EvaluationQuestionSchema],
+      validate: {
+        validator: (arr) => Array.isArray(arr) && arr.length > 0,
+        message: "At least one evaluated question is required",
+      },
+    },
+    totalMaxMarks: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
+    totalObtainedMarks: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    overallFeedback: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    status: {
+      type: String,
+      enum: ["Draft", "Checked"],
+      default: "Checked",
+    },
+  },
+  { timestamps: true }
+);
+
 export const Student =
   mongoose.models.Student || mongoose.model("Student", StudentSchema);
 
@@ -201,3 +410,13 @@ export const Course =
 
 export const Attendance =
   mongoose.models.Attendance || mongoose.model("Attendance", AttendanceSchema);
+
+export const User =
+  mongoose.models.User || mongoose.model("User", UserSchema);
+
+export const Complaint =
+  mongoose.models.Complaint || mongoose.model("Complaint", ComplaintSchema);
+
+export const PaperEvaluation =
+  mongoose.models.PaperEvaluation ||
+  mongoose.model("PaperEvaluation", PaperEvaluationSchema);

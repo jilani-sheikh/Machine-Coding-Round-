@@ -1,15 +1,23 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import { Faculty } from "@/lib/models";
-import { EMAIL_REGEX, TEN_DIGIT_REGEX } from "@/lib/constants";
+import { Faculty, User } from "@/lib/models";
+import {
+  DEFAULT_PASSWORDS,
+  EMAIL_REGEX,
+  TEN_DIGIT_REGEX,
+} from "@/lib/constants";
 import {
   escapeRegex,
   generateNextId,
   handleApiError,
 } from "@/lib/apiHelpers";
+import { provisionUserAccount, requireAuth } from "@/lib/auth";
 
 export async function GET(request) {
   try {
+    const { errorResponse } = await requireAuth(request, ["admin"]);
+    if (errorResponse) return errorResponse;
+
     await connectDB();
 
     const { searchParams } = new URL(request.url);
@@ -41,6 +49,9 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    const { errorResponse } = await requireAuth(request, ["admin"]);
+    if (errorResponse) return errorResponse;
+
     await connectDB();
 
     const body = await request.json();
@@ -88,10 +99,14 @@ export async function POST(request) {
       );
     }
 
-    const existingEmail = await Faculty.exists({ email });
-    if (existingEmail) {
+    const [existingEmail, existingUserEmail] = await Promise.all([
+      Faculty.exists({ email }),
+      User.exists({ email }),
+    ]);
+
+    if (existingEmail || existingUserEmail) {
       return NextResponse.json(
-        { error: "A faculty member with this email address already exists." },
+        { error: "A faculty or user account with this email address already exists." },
         { status: 400 }
       );
     }
@@ -108,8 +123,23 @@ export async function POST(request) {
       experience,
     });
 
+    await provisionUserAccount({
+      name: member.fullName,
+      email: member.email,
+      role: "faculty",
+      profileId: member._id,
+      defaultPassword: DEFAULT_PASSWORDS.faculty,
+    });
+
     return NextResponse.json(
-      { faculty: member, message: "Faculty member created successfully." },
+      {
+        faculty: member,
+        provisionedCredentials: {
+          email: member.email,
+          defaultPassword: DEFAULT_PASSWORDS.faculty,
+        },
+        message: `Faculty created. Login provisioned: ${member.email} / ${DEFAULT_PASSWORDS.faculty}`,
+      },
       { status: 201 }
     );
   } catch (error) {

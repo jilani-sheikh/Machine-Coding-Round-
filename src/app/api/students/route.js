@@ -1,20 +1,29 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/db";
-import { Student } from "@/lib/models";
-import { EMAIL_REGEX, TEN_DIGIT_REGEX } from "@/lib/constants";
+import { Student, User } from "@/lib/models";
+import {
+  DEFAULT_PASSWORDS,
+  EMAIL_REGEX,
+  TEN_DIGIT_REGEX,
+} from "@/lib/constants";
 import {
   escapeRegex,
   generateNextId,
   handleApiError,
 } from "@/lib/apiHelpers";
+import { provisionUserAccount, requireAuth } from "@/lib/auth";
 
 export async function GET(request) {
   try {
+    const { errorResponse } = await requireAuth(request, ["admin", "faculty"]);
+    if (errorResponse) return errorResponse;
+
     await connectDB();
 
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim() || "";
     const department = searchParams.get("department")?.trim() || "";
+    const course = searchParams.get("course")?.trim() || "";
     const status = searchParams.get("status")?.trim() || "";
 
     const query = {};
@@ -26,6 +35,10 @@ export async function GET(request) {
 
     if (department && department !== "All") {
       query.department = department;
+    }
+
+    if (course && course !== "All") {
+      query.course = course;
     }
 
     if (status && status !== "All") {
@@ -47,6 +60,9 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    const { errorResponse } = await requireAuth(request, ["admin"]);
+    if (errorResponse) return errorResponse;
+
     await connectDB();
 
     const body = await request.json();
@@ -88,10 +104,14 @@ export async function POST(request) {
       );
     }
 
-    const existingEmail = await Student.exists({ email });
-    if (existingEmail) {
+    const [existingEmail, existingUserEmail] = await Promise.all([
+      Student.exists({ email }),
+      User.exists({ email }),
+    ]);
+
+    if (existingEmail || existingUserEmail) {
       return NextResponse.json(
-        { error: "A student with this email address already exists." },
+        { error: "A student or user account with this email address already exists." },
         { status: 400 }
       );
     }
@@ -110,8 +130,23 @@ export async function POST(request) {
       status,
     });
 
+    await provisionUserAccount({
+      name: student.fullName,
+      email: student.email,
+      role: "student",
+      profileId: student._id,
+      defaultPassword: DEFAULT_PASSWORDS.student,
+    });
+
     return NextResponse.json(
-      { student, message: "Student created successfully." },
+      {
+        student,
+        provisionedCredentials: {
+          email: student.email,
+          defaultPassword: DEFAULT_PASSWORDS.student,
+        },
+        message: `Student created. Login provisioned: ${student.email} / ${DEFAULT_PASSWORDS.student}`,
+      },
       { status: 201 }
     );
   } catch (error) {
